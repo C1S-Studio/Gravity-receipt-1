@@ -228,8 +228,8 @@
     </div>
 
     <div class="controls">
-      <button class="ctrl tilt" id="leftBtn">◀ TILT L</button>
-      <button class="ctrl tilt" id="rightBtn">TILT R ▶</button>
+      <button class="ctrl tilt" id="leftBtn">TILT R ▶</button>
+      <button class="ctrl tilt" id="rightBtn">◀ TILT L</button>
       <button class="ctrl cash" id="cashBtn">💰 CASH OUT</button>
     </div>
 
@@ -667,8 +667,8 @@
 
     const leftBtn = document.getElementById('leftBtn');
     const rightBtn = document.getElementById('rightBtn');
-    leftBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = -1; });
-    rightBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = 1; });
+    leftBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = 1; });
+    rightBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = -1; });
     window.addEventListener('pointerup', () => { tiltInput = 0; });
     window.addEventListener('pointercancel', () => { tiltInput = 0; });
     window.addEventListener('keydown', (e) => {
