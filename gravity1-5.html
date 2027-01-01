@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GRAVITY RECEIPT — Toy-Industrial Arcade</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.88);
+      --ink: #f6f9ff;
+      --muted: #93a6c9;
+      --cyan: #38f2ff;
+      --gold: #ffd166;
+      --mint: #4dff9b;
+      --rose: #ff4d7d;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #03050a; color: var(--ink);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden; display: flex; justify-content: center; align-items: center;
+    }
+    #app {
+      position: relative; width: 100%; max-width: 480px; height: 100%; max-height: 940px;
+      display: flex; flex-direction: column;
+      padding: calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 50% 8%, rgba(56, 242, 255, 0.14), transparent 46%),
+        radial-gradient(circle at 82% 88%, rgba(255, 209, 102, 0.11), transparent 52%),
+        var(--bg);
+    }
+    .hud { display: flex; gap: 6px; align-items: center; z-index: 6; }
+    .chip {
+      flex: 1; background: var(--panel); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 13px; padding: 6px 8px; min-width: 52px;
+    }
+    .chip .k { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .chip .v { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .btn-sm {
+      background: var(--panel); color: var(--ink); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px; height: 40px; padding: 0 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .btn-sm.gold { border-color: rgba(255,209,102,0.55); color: var(--gold); }
+    .vip-pill {
+      display: none; background: linear-gradient(135deg, #ffe07d, #f4a226); color: #241400;
+      font-size: 10px; font-weight: 950; padding: 3px 7px; border-radius: 999px; letter-spacing: 0.6px;
+    }
+    .vip-pill.on { display: inline-block; }
+
+    .ach-bar {
+      margin-top: 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 209, 102, 0.25);
+      border-radius: 13px;
+      padding: 6px 10px;
+      font-size: 11px;
+      z-index: 6;
+    }
+    .ach-bar-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+    .ach-bar-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .ach-count {
+      background: rgba(255, 209, 102, 0.16); color: var(--gold);
+      border: 1px solid rgba(255, 209, 102, 0.4);
+      border-radius: 999px; padding: 2px 7px; font-weight: 900; font-size: 10px; white-space: nowrap;
+    }
+    .ach-latest {
+      color: var(--ink); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ach-prog-row { display: flex; align-items: center; gap: 6px; }
+    .ach-prog-track {
+      flex: 1; height: 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12); overflow: hidden;
+    }
+    .ach-prog-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      transition: width 0.22s ease;
+    }
+    .ach-prog-label {
+      font-size: 9px; font-weight: 800; color: var(--muted);
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .ach-mini-btn {
+      background: rgba(56, 242, 255, 0.14); color: var(--cyan);
+      border: 1px solid rgba(56, 242, 255, 0.35); border-radius: 9px;
+      padding: 5px 9px; font-size: 10px; font-weight: 900; cursor: pointer; white-space: nowrap;
+    }
+
+    .stage-wrap {
+      position: relative; flex: 1; margin: 8px 0 9px; border-radius: 22px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.11);
+      box-shadow: 0 22px 54px rgba(0,0,0,0.68);
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .strip {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 5;
+    }
+    .pill-dark {
+      background: rgba(8, 13, 26, 0.8); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 800; color: var(--cyan);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pill-dark.gold { color: var(--gold); }
+
+    .toast {
+      position: absolute; top: 48px; left: 50%; transform: translateX(-50%);
+      background: rgba(10, 16, 32, 0.95); border: 1px solid rgba(255,209,102,0.6);
+      color: var(--gold); padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 40; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; z-index: 6; }
+    .ctrl {
+      border: none; border-radius: 16px; padding: 15px 10px;
+      font-size: 13px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;
+      cursor: pointer; transition: transform 0.08s ease;
+    }
+    .ctrl:active { transform: scale(0.97); }
+    .tilt { background: rgba(255,255,255,0.09); color: var(--ink); border: 1px solid rgba(255,255,255,0.16); }
+    .cash {
+      background: linear-gradient(135deg, #ffe07d, #f4a226); color: #241400;
+      box-shadow: 0 10px 24px rgba(255, 209, 102, 0.24);
+    }
+
+    .overlay {
+      position: absolute; inset: 0; z-index: 30;
+      background: rgba(5, 8, 18, 0.89); backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%; max-width: 380px; max-height: 88%; overflow-y: auto;
+      background: linear-gradient(180deg, rgba(22, 33, 62, 0.98), rgba(10, 16, 32, 0.99));
+      border: 1px solid rgba(255,255,255,0.13); border-radius: 22px; padding: 20px;
+    }
+    .card h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -0.5px; }
+    .card h2 { margin: 0 0 6px; font-size: 23px; }
+    .badge-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .muted { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .tab {
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: var(--muted); border-radius: 10px; padding: 7px 6px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .tab.active { background: rgba(56,242,255,0.16); color: var(--cyan); border-color: rgba(56,242,255,0.45); }
+
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+    .item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 15px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); text-align: left;
+    }
+    .item.vip { border-color: rgba(255,209,102,0.55); background: rgba(255,209,102,0.11); }
+    .swatch { width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 12px currentColor; }
+    .pill {
+      border: none; border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 900;
+      cursor: pointer; background: var(--gold); color: #241400; white-space: nowrap;
+    }
+    .pill.owned { background: rgba(77,255,155,0.16); color: var(--mint); border: 1px solid rgba(77,255,155,0.4); }
+    .pill.equipped { background: rgba(56,242,255,0.18); color: var(--cyan); border: 1px solid rgba(56,242,255,0.45); }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 14px 16px;
+      font-size: 15px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer;
+    }
+    .btn.primary { background: linear-gradient(135deg, var(--cyan), #7c9cff); color: #041019; }
+    .btn.gold { background: linear-gradient(135deg, #ffe07d, #f4a226); color: #241400; }
+    .btn.ghost { background: rgba(255,255,255,0.08); color: var(--ink); border: 1px solid rgba(255,255,255,0.14); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ach-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.03); font-size: 12px; text-align: left;
+    }
+    .ach-row.done { border-color: rgba(77,255,155,0.45); background: rgba(77,255,155,0.08); }
+    .sticker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sticker {
+      padding: 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.03); font-size: 12px; text-align: left;
+    }
+    .sticker.unlocked { border-color: rgba(77,255,155,0.45); background: rgba(77,255,155,0.08); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="hud">
+      <div class="chip"><div class="k">Banked</div><div class="v" id="banked" style="color:var(--gold)">0</div></div>
+      <div class="chip"><div class="k">Pending</div><div class="v" id="pending" style="color:var(--cyan)">0</div></div>
+      <div class="chip"><div class="k">Coins</div><div class="v" id="coins" style="color:var(--mint)">0</div></div>
+      <button class="btn-sm" id="pauseBtn" title="Pause">⏸</button>
+      <button class="btn-sm gold" id="shopBtn" title="Shop & VIP">🛒</button>
+      <button class="btn-sm" id="soundBtn" title="Sound">🔊</button>
+    </div>
+
+    <div class="ach-bar" id="achStrip">
+      <div class="ach-bar-main">
+        <div class="ach-bar-top">
+          <span class="ach-count" id="achStripCount">🏆 0/7</span>
+          <span class="ach-latest" id="achStripText">Next: 10000 banked (+20 coins)</span>
+        </div>
+        <div class="ach-prog-row">
+          <div class="ach-prog-track">
+            <div class="ach-prog-fill" id="achProgFill"></div>
+          </div>
+          <span class="ach-prog-label" id="achProgLabel">0/10000</span>
+        </div>
+      </div>
+      <button class="ach-mini-btn" id="achStripBtn">VIEW</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="stage-wrap">
+      <div class="strip">
+        <span class="pill-dark" id="stackTag">ITEMS 0 · x1.0</span>
+        <span class="pill-dark gold">
+          <span class="vip-pill" id="vipTag">★ VIP</span>
+          <span id="shieldTag">🛡️ 0</span>
+        </span>
+      </div>
+      <canvas id="c"></canvas>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl tilt" id="leftBtn">◀ TILT L</button>
+      <button class="ctrl tilt" id="rightBtn">TILT R ▶</button>
+      <button class="ctrl cash" id="cashBtn">💰 CASH OUT</button>
+    </div>
+
+    <!-- Title Screen -->
+    <div class="overlay" id="titleModal">
+      <div class="card">
+        <h1>GRAVITY RECEIPT</h1>
+        <p class="muted">Balance the thermal tower. Cash out before collapse.</p>
+        <div class="badge-row">
+          <span class="pill-dark gold" id="titleBest">BEST: 0</span>
+          <span class="pill-dark" id="titleAch">ACHIEVEMENTS: 0/7</span>
+          <span class="vip-pill" id="titleVip">★ VIP ACTIVE</span>
+        </div>
+        <div class="stack">
+          <button class="btn primary" id="playBtn">▶ PLAY</button>
+          <button class="btn ghost" id="titleAchBtn">🏆 ACHIEVEMENTS</button>
+          <button class="btn gold" id="titleShopBtn">🛒 SHOP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div class="overlay hidden" id="pauseModal">
+      <div class="card">
+        <h2>⏸ PAUSED</h2>
+        <p class="muted" id="pauseMeta">Tower height: 0 items · Pending: 0</p>
+        <div class="stack">
+          <button class="btn primary" id="replayBtn">▶ REPLAY</button>
+          <button class="btn primary" id="resumeBtn">▶ RESUME</button>
+          <button class="btn gold" id="pauseShopBtn">🛒 SHOP</button>
+          <button class="btn ghost" id="restartBtn">↻ RESTART RUN</button>
+          <button class="btn ghost" id="menuBtn">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Achievements Modal -->
+    <div class="overlay hidden" id="achModal">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="font-size:20px;margin:0;">🏆 Achievements</h2>
+          <button class="btn-sm" id="closeAch" style="height:32px;">✕</button>
+        </div>
+        <p class="muted" id="achSummary">Unlocked 0 of 7</p>
+        <div class="stack" id="achList"></div>
+      </div>
+    </div>
+
+    <!-- Shop / Upgrades / Album Modal -->
+    <div class="overlay hidden" id="shopModal">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="font-size:20px;margin:0;">🛒 Receipt Vault</h2>
+          <button class="btn-sm" id="closeShop" style="height:32px;">✕</button>
+        </div>
+        <p class="muted" id="shopMeta">Balance: 0 coins</p>
+        <div class="tabs">
+          <button class="tab active" data-tab="skins">Skins & VIP</button>
+          <button class="tab" data-tab="upgrades">Upgrades</button>
+          <button class="tab" data-tab="stickers">Stickers</button>
+        </div>
+        <div id="tabBody"></div>
+        <button class="btn gold" style="margin-top:12px;" id="rewardBtn">⚡ +5 Coins (Rewarded Demo)</button>
+      </div>
+    </div>
+
+    <!-- Crash / Game Over Modal -->
+    <div class="overlay hidden" id="overModal">
+      <div class="card">
+        <h2>Receipt Collapsed!</h2>
+        <p class="muted" id="overMeta">Half of your pending loot was lost.</p>
+        <div class="stack">
+          <button class="btn gold" id="reviveBtn">▶ Stabilize Tower (Rewarded / Free VIP)</button>
+          <button class="btn primary" id="retryBtn">New Receipt</button>
+          <button class="btn ghost" id="overMenuBtn">🏠 Main Menu</button>
+          <button class="btn ghost" id="shareBtn">Copy Score Challenge</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GravityIAP = {
+      async purchaseVipPass() {
+        if (window.RevenueCat?.purchasePackage) {
+          return Boolean(await window.RevenueCat.purchasePackage('gravity_vip_299'));
+        }
+        return window.confirm('[DEMO IAP — VIP PASS €2.99]\nUnlock Obsidian Skin, +1000 coins, 1.5x coins, free revives & VIP badge?');
+      }
+    };
+
+    const SAVE_KEY = 'gravity_receipt_v4';
+    const BANK_MILESTONE_STEP = 10000;
+    const LINE_STEP = 50;
+
+    const save = Object.assign({
+      coins: 0, bestBanked: 0, lifetimeBanked: 0, shields: 0,
+      gyroLv: 1, magnetLv: 1, totalCashouts: 0,
+      vip: false, owned: ['cyan'], skin: 'cyan',
+      stickers: [], achievements: [], lastAchievementName: '', muted: false
+    }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+    function persist() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+
+    const SKINS = {
+      cyan:     { name: 'Thermal Cyan', sub: 'Crisp neon tape',             price: 0,    color: '#38f2ff', vipOnly: false },
+      gold:     { name: 'Toy Gold',     sub: 'Gacha gold foil',             price: 2400, color: '#ffd166', vipOnly: false },
+      mint:     { name: 'Slime Mint',   sub: 'Bouncy bio-ink',              price: 4200, color: '#4dff9b', vipOnly: false },
+      rose:     { name: 'Arcade Rose',  sub: 'Hot laser thermal',           price: 7000, color: '#ff4d7d', vipOnly: false },
+      obsidian: { name: 'VIP Obsidian', sub: '+1000 coins · 1.5x · revive', price: 0,    color: '#ffe382', vipOnly: true }
+    };
+
+    const BASE_ACHIEVEMENTS = [
+      { id: 'a1', name: 'First Stack',      desc: 'Place 1 item on receipt',    reward: 10,  check: (ctx) => ctx.height >= 1 },
+      { id: 'a2', name: 'Rival Contender',  desc: 'Reach 11 items in one run',  reward: 25,  check: (ctx) => ctx.height >= 11 },
+      { id: 'a3', name: 'Sky Scraper',      desc: 'Reach 20 items in one run',  reward: 50,  check: (ctx) => ctx.height >= 20 },
+      { id: 'a4', name: 'Safe Hands',       desc: 'Cash out 3 times',           reward: 30,  check: () => save.totalCashouts >= 3 },
+      { id: 'a5', name: 'Vault Tycoon',     desc: 'Bank 1,500 best run points', reward: 60,  check: () => save.bestBanked >= 1500 },
+      { id: 'a6', name: 'VIP Member',       desc: 'Activate VIP Pass',          reward: 100, check: () => save.vip }
+    ];
+
+    function getMilestoneAchievements() {
+      const highestUnlocked = Math.floor((save.lifetimeBanked || 0) / BANK_MILESTONE_STEP);
+      const count = Math.max(1, highestUnlocked + 1);
+      const list = [];
+      for (let i = 1; i <= count; i++) {
+        const threshold = i * BANK_MILESTONE_STEP;
+        list.push({
+          id: `m_${threshold}`,
+          name: `Bank ${threshold}`,
+          desc: `Bank ${threshold} total points`,
+          reward: 20,
+          check: () => (save.lifetimeBanked || 0) >= threshold
+        });
+      }
+      return list;
+    }
+
+    function getAllAchievements() {
+      return [...BASE_ACHIEVEMENTS, ...getMilestoneAchievements()];
+    }
+
+    const STICKERS = [
+      { id: 's1', name: 'First Receipt', need: 1 },
+      { id: 's2', name: 'Tower 6+',      need: 6 },
+      { id: 's3', name: 'High Roller',   need: 12 },
+      { id: 's4', name: 'VIP Collector', need: 18 }
+    ];
+
+    const ITEM_TYPES = [
+      { kind: 'SLIME',  w: 0.9,  pts: 45,  coins: 0, color: '#4dff9b' },
+      { kind: 'COIN',   w: 1.1,  pts: 65,  coins: 1, color: '#ffd166' },
+      { kind: 'CELL',   w: 1.45, pts: 90,  coins: 0, color: '#38f2ff' },
+      { kind: 'KEY',    w: 1.25, pts: 130, coins: 1, color: '#a78bfa' },
+      { kind: 'CURSED', w: 1.9,  pts: 220, coins: 2, color: '#ff4d7d' }
+    ];
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const toastEl = document.getElementById('toast');
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = r.width; H = r.height;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize); resize();
+
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.classList.add('show');
+      clearTimeout(toast._t); toast._t = setTimeout(() => toastEl.classList.remove('show'), 1650);
+    }
+
+    let audioCtx = null;
+    function ping(freq = 520, dur = 0.09) {
+      if (save.muted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        const t = audioCtx.currentTime;
+        o.type = 'triangle'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(0.1, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      } catch (_) {}
+    }
+
+    let phase = 'title';
+    let returnPhaseAfterModal = 'title';
+    let banked = 0, pending = 0, pendingCoins = 0, mult = 1.0, reviveUsed = false, vipReviveUsed = false;
+    let tiltInput = 0, angle = 0, angVel = 0;
+    let stack = [], sparks = [], rings = [], popups = [];
+    let spawnTimer = 0.8;
+
+    let camY = 0, camX = 0;
+    function getBaseCoords() {
+      return { baseX: W * 0.5, baseY: H - 72 };
+    }
+    function getTowerTipWorld() {
+      const { baseX, baseY } = getBaseCoords();
+      const height = Math.max(2, stack.length) * 34;
+      return {
+        wx: baseX + Math.sin(angle) * height,
+        wy: baseY - Math.cos(angle) * height
+      };
+    }
+    function updateCamera(dt) {
+      const { baseX } = getBaseCoords();
+      const tip = getTowerTipWorld();
+      const desiredCamY = tip.wy - H * 0.62;
+      const desiredCamX = (tip.wx - baseX) * 0.55;
+      camY += (desiredCamY - camY) * Math.min(1, dt * 6.5);
+      camX += (desiredCamX - camX) * Math.min(1, dt * 5.5);
+    }
+
+    function updateAchievementStrip() {
+      const all = getAllAchievements();
+      const unlockedCount = all.filter(a => save.achievements.includes(a.id)).length;
+      const totalBanked = save.lifetimeBanked || 0;
+      const stepProgress = totalBanked % BANK_MILESTONE_STEP;
+      const pct = Math.min(100, (stepProgress / BANK_MILESTONE_STEP) * 100);
+      const nextMilestone = (Math.floor(totalBanked / BANK_MILESTONE_STEP) + 1) * BANK_MILESTONE_STEP;
+
+      document.getElementById('achStripCount').textContent = `🏆 ${unlockedCount}/${all.length}`;
+      document.getElementById('achStripText').textContent = save.lastAchievementName
+        ? `Last: ${save.lastAchievementName} · Next ${nextMilestone}`
+        : `Next: ${nextMilestone} banked (+20 coins)`;
+      document.getElementById('achProgFill').style.width = `${pct.toFixed(1)}%`;
+      document.getElementById('achProgLabel').textContent = `${stepProgress}/${BANK_MILESTONE_STEP}`;
+    }
+
+    function checkAchievements() {
+      const all = getAllAchievements();
+      const ctxState = { height: stack.length };
+      let totalBonus = 0;
+      let latest = null;
+      for (const a of all) {
+        if (!save.achievements.includes(a.id) && a.check(ctxState)) {
+          save.achievements.push(a.id);
+          save.coins += a.reward;
+          totalBonus += a.reward;
+          latest = a;
+          save.lastAchievementName = a.name;
+        }
+      }
+      if (latest) {
+        persist();
+        toast(`🏆 ${latest.name} (+${totalBonus} coins)`);
+      }
+      updateAchievementStrip();
+    }
+
+    function hideAllModals() {
+      document.getElementById('titleModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('achModal').classList.add('hidden');
+      document.getElementById('shopModal').classList.add('hidden');
+      document.getElementById('overModal').classList.add('hidden');
+    }
+
+    function syncTitleMeta() {
+      const all = getAllAchievements();
+      const unlockedCount = all.filter(a => save.achievements.includes(a.id)).length;
+      document.getElementById('titleBest').textContent = `BEST: ${save.bestBanked}`;
+      document.getElementById('titleAch').textContent = `ACHIEVEMENTS: ${unlockedCount}/${all.length}`;
+      document.getElementById('titleVip').classList.toggle('on', Boolean(save.vip));
+      updateAchievementStrip();
+    }
+
+    function showTitle() {
+      phase = 'title';
+      tiltInput = 0;
+      hideAllModals();
+      syncTitleMeta();
+      document.getElementById('titleModal').classList.remove('hidden');
+      updateHud();
+    }
+
+    function startRun() {
+      pending = 0; pendingCoins = 0; mult = 1.0; reviveUsed = false; vipReviveUsed = false;
+      angle = 0; angVel = 0; tiltInput = 0;
+      stack = []; sparks = []; rings = []; popups = [];
+      camY = 0; camX = 0;
+      spawnTimer = 0.45;
+      phase = 'play';
+      hideAllModals();
+      updateHud();
+    }
+
+    function pauseGame(showModal = true) {
+      if (phase !== 'play') return;
+      phase = 'paused';
+      tiltInput = 0;
+      document.getElementById('pauseMeta').textContent =
+        `Tower height: ${stack.length} items · Pending: ${pending} · Coins: ${pendingCoins}`;
+      if (showModal) document.getElementById('pauseModal').classList.remove('hidden');
+      updateHud();
+    }
+
+    function resumeGame() {
+      if (phase !== 'paused') return;
+      phase = 'play';
+      document.getElementById('pauseModal').classList.add('hidden');
+      updateHud();
+    }
+
+    function addBurst(wx, wy, color, count = 12) {
+      rings.push({ wx, wy, r: 6, life: 0.4, color });
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 50 + Math.random() * 170;
+        sparks.push({ wx, wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.4 + Math.random() * 0.25, color });
+      }
+    }
+
+    function addPopup(wx, wy, txt, color = '#ffd166') {
+      popups.push({ wx, wy, txt, color, life: 0.85 });
+    }
+
+    function unlockStickerCheck() {
+      let newly = null;
+      for (const s of STICKERS) {
+        if (stack.length >= s.need && !save.stickers.includes(s.id)) {
+          save.stickers.push(s.id);
+          newly = s.name;
+        }
+      }
+      if (newly) { persist(); toast(`🏅 Sticker unlocked: ${newly}`); }
+    }
+
+    function spawnItem() {
+      const t = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+      const offset = (Math.random() - 0.5) * 28;
+      stack.push({ ...t, offset, scale: 1.24 });
+      const magBonus = 1 + (save.magnetLv - 1) * 0.06;
+      mult = Number((1 + stack.length * 0.08 * magBonus).toFixed(2));
+      const gainPts = Math.round(t.pts * mult);
+      const gainCoins = Math.floor(t.coins * (save.vip ? 1.5 : 1));
+      pending += gainPts;
+      pendingCoins += gainCoins;
+
+      const { baseX, baseY } = getBaseCoords();
+      const dist = stack.length * 34;
+      const wx = baseX + Math.sin(angle) * dist + Math.cos(angle) * offset;
+      const wy = baseY - Math.cos(angle) * dist;
+      addBurst(wx, wy, t.color, t.kind === 'CURSED' ? 18 : 10);
+      addPopup(wx, wy - 14, `+${gainPts}`, t.color);
+      ping(380 + Math.min(20, stack.length) * 22, 0.11);
+      unlockStickerCheck();
+      checkAchievements();
+      persist();
+      updateHud();
+    }
+
+    function addBankedPoints(pts) {
+      if (pts <= 0) return;
+      banked += pts;
+      save.lifetimeBanked = (save.lifetimeBanked || 0) + pts;
+      if (banked > save.bestBanked) save.bestBanked = banked;
+    }
+
+    function cashOut() {
+      if (phase !== 'play' || pending <= 0) return toast('Wait for items on receipt');
+      const cashed = pending;
+      const cashedCoins = pendingCoins;
+      addBankedPoints(cashed);
+      save.coins += cashedCoins;
+      save.totalCashouts++;
+      pending = 0; pendingCoins = 0; stack = []; angle = 0; angVel = 0; mult = 1.0;
+      ping(784, 0.22);
+      toast(`💰 Banked +${cashed} pts & +${cashedCoins} coins!`);
+      checkAchievements();
+      persist();
+      updateHud();
+    }
+
+    function canStabilizeInRun() {
+      return save.vip ? !vipReviveUsed : !reviveUsed;
+    }
+
+    function collapse() {
+      if (save.shields > 0) {
+        save.shields--;
+        angle *= 0.25; angVel = 0;
+        persist();
+        toast('🛡️ Shield saved the receipt!');
+        updateHud();
+        return;
+      }
+      phase = 'over';
+      tiltInput = 0;
+      const lost = Math.floor(pending * 0.5);
+      const lostCoins = pendingCoins;
+      addBankedPoints(pending - lost);
+      pending = 0;
+      pendingCoins = 0;
+      stack = [];
+      angle = 0;
+      angVel = 0;
+      mult = 1.0;
+      checkAchievements();
+      persist();
+      ping(150, 0.32);
+
+      const revBtn = document.getElementById('reviveBtn');
+      revBtn.disabled = !canStabilizeInRun();
+      if (save.vip) {
+        revBtn.textContent = vipReviveUsed
+          ? '★ VIP Stabilize Used (1x / Run)'
+          : '★ VIP Free Stabilize (1x / Run)';
+      } else {
+        revBtn.textContent = reviveUsed
+          ? 'Stabilize Used (1x / Run)'
+          : '▶ Stabilize Tower (Rewarded Demo)';
+      }
+      document.getElementById('overMeta').textContent =
+        `Lost ${lost} pending pts & ${lostCoins} coins · Banked ${banked} (Best ${save.bestBanked})`;
+      document.getElementById('overModal').classList.remove('hidden');
+      updateHud();
+    }
+
+    function updateHud() {
+      document.getElementById('banked').textContent = String(banked);
+      document.getElementById('pending').textContent = String(pending);
+      document.getElementById('coins').textContent = String(save.coins);
+      document.getElementById('stackTag').textContent = `ITEMS ${stack.length} · x${mult.toFixed(1)}`;
+      document.getElementById('shieldTag').textContent = `🛡️ ${save.shields}`;
+      document.getElementById('vipTag').classList.toggle('on', Boolean(save.vip));
+      document.getElementById('pauseBtn').textContent = phase === 'paused' ? '▶' : '⏸';
+      updateAchievementStrip();
+    }
+
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+    leftBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = -1; });
+    rightBtn.addEventListener('pointerdown', (e) => { if (phase !== 'play') return; e.preventDefault(); tiltInput = 1; });
+    window.addEventListener('pointerup', () => { tiltInput = 0; });
+    window.addEventListener('pointercancel', () => { tiltInput = 0; });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.key === 'p') {
+        if (phase === 'play') pauseGame();
+        else if (phase === 'paused') resumeGame();
+        return;
+      }
+      if (phase !== 'play') return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') tiltInput = -1;
+      if (e.key === 'ArrowRight' || e.key === 'd') tiltInput = 1;
+    });
+    window.addEventListener('keyup', () => { tiltInput = 0; });
+
+    document.getElementById('playBtn').onclick = startRun;
+    document.getElementById('pauseBtn').onclick = () => {
+      if (phase === 'play') pauseGame();
+      else if (phase === 'paused') resumeGame();
+    };
+    document.getElementById('replayBtn').onclick = resumeGame;
+    document.getElementById('resumeBtn').onclick = resumeGame;
+    document.getElementById('restartBtn').onclick = startRun;
+    document.getElementById('menuBtn').onclick = showTitle;
+    document.getElementById('overMenuBtn').onclick = showTitle;
+
+    function openAchievements(fromPhase) {
+      returnPhaseAfterModal = fromPhase;
+      const all = getAllAchievements();
+      const unlockedCount = all.filter(a => save.achievements.includes(a.id)).length;
+      document.getElementById('achSummary').textContent =
+        `Unlocked ${unlockedCount} of ${all.length} · Lifetime banked: ${save.lifetimeBanked || 0}`;
+      const list = document.getElementById('achList');
+      list.innerHTML = '';
+      for (const a of all) {
+        const done = save.achievements.includes(a.id);
+        const row = document.createElement('div');
+        row.className = `ach-row ${done ? 'done' : ''}`;
+        row.innerHTML = `<div style="flex:1;"><div style="font-weight:900;">${done ? '✅' : '🔒'} ${a.name}</div><div style="color:var(--muted);font-size:11px;margin-top:2px;">${a.desc}</div></div><span class="pill ${done ? 'owned' : ''}">${done ? 'DONE' : `+${a.reward} 🪙`}</span>`;
+        list.appendChild(row);
+      }
+      document.getElementById('achModal').classList.remove('hidden');
+    }
+    document.getElementById('titleAchBtn').onclick = () => openAchievements('title');
+    document.getElementById('achStripBtn').onclick = () => {
+      const wasPlay = phase === 'play';
+      if (wasPlay) pauseGame(false);
+      openAchievements(wasPlay ? 'paused' : phase);
+    };
+    document.getElementById('closeAch').onclick = () => {
+      document.getElementById('achModal').classList.add('hidden');
+      if (returnPhaseAfterModal === 'title') syncTitleMeta();
+    };
+
+    document.getElementById('cashBtn').onclick = cashOut;
+    document.getElementById('reviveBtn').onclick = () => {
+      if (!canStabilizeInRun()) return;
+      if (save.vip) vipReviveUsed = true;
+      else reviveUsed = true;
+      angle = 0; angVel = 0; phase = 'play';
+      document.getElementById('overModal').classList.add('hidden');
+      toast('Receipt stabilized!');
+      updateHud();
+    };
+    document.getElementById('retryBtn').onclick = startRun;
+    document.getElementById('shareBtn').onclick = async () => {
+      const txt = `GRAVITY RECEIPT${save.vip ? ' [VIP]' : ''} — Banked ${banked} pts · Best ${save.bestBanked}`;
+      if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (_) {} }
+      try { await navigator.clipboard.writeText(txt); toast('Copied!'); } catch (_) {}
+    };
+
+    let activeTab = 'skins';
+    function renderShop() {
+      document.getElementById('shopMeta').textContent =
+        `Balance: ${save.coins} coins · ${save.vip ? 'VIP Active (1.5× coins)' : 'Standard Tier'}`;
+      const body = document.getElementById('tabBody');
+      body.innerHTML = '';
+
+      if (activeTab === 'skins') {
+        const list = document.createElement('div'); list.className = 'stack';
+        Object.entries(SKINS).forEach(([id, sk]) => {
+          const owned = sk.vipOnly ? save.vip : save.owned.includes(id);
+          const eq = save.skin === id;
+          const row = document.createElement('div');
+          row.className = `item ${sk.vipOnly ? 'vip' : ''}`;
+          const cls = eq ? 'pill equipped' : owned ? 'pill owned' : 'pill';
+          const lbl = eq ? 'Equipped' : owned ? 'Equip' : sk.vipOnly ? 'VIP €2.99' : `🪙 ${sk.price}`;
+          row.innerHTML = `<div class="swatch" style="background:${sk.color};color:${sk.color};"></div><div style="flex:1;"><div style="font-size:13px;font-weight:900;">${sk.vipOnly ? '★ ' : ''}${sk.name}</div><div style="font-size:11px;color:var(--muted);">${sk.sub}</div></div><button class="${cls}">${lbl}</button>`;
+          row.querySelector('button').onclick = async () => {
+            if (eq) return;
+            if (owned) { save.skin = id; persist(); renderShop(); return; }
+            if (sk.vipOnly) {
+              const ok = await GravityIAP.purchaseVipPass();
+              if (!ok) return;
+              save.vip = true; save.skin = 'obsidian'; save.coins += 1000; checkAchievements(); persist(); renderShop(); updateHud(); toast('★ VIP Activated (+1000 coins)!');
+              return;
+            }
+            if (save.coins < sk.price) return toast('Not enough coins');
+            save.coins -= sk.price; save.owned.push(id); save.skin = id; persist(); renderShop(); updateHud();
+          };
+          list.appendChild(row);
+        });
+        body.appendChild(list);
+      } else if (activeTab === 'upgrades') {
+        const list = document.createElement('div'); list.className = 'stack';
+        const gyroCost = 950 * save.gyroLv;
+        const magCost = 1250 * save.magnetLv;
+        const shieldCost = 900;
+
+        const addRow = (title, sub, cost, onBuy) => {
+          const r = document.createElement('div'); r.className = 'item';
+          r.innerHTML = `<div style="flex:1;"><div style="font-size:13px;font-weight:900;">${title}</div><div style="font-size:11px;color:var(--muted);">${sub}</div></div><button class="pill">🪙 ${cost}</button>`;
+          r.querySelector('button').onclick = onBuy;
+          list.appendChild(r);
+        };
+
+        addRow(`Gyro Grip Lv.${save.gyroLv}`, 'Stronger tilt damping & stability', gyroCost, () => {
+          if (save.coins < gyroCost) return toast('Not enough coins');
+          save.coins -= gyroCost; save.gyroLv++; persist(); renderShop(); updateHud();
+        });
+        addRow(`Magnet Multiplier Lv.${save.magnetLv}`, '+6% combo growth per level', magCost, () => {
+          if (save.coins < magCost) return toast('Not enough coins');
+          save.coins -= magCost; save.magnetLv++; persist(); renderShop(); updateHud();
+        });
+        addRow('🛡️ Receipt Shield', `Current: ${save.shields} (blocks 1 collapse)`, shieldCost, () => {
+          if (save.coins < shieldCost) return toast('Not enough coins');
+          save.coins -= shieldCost; save.shields++; persist(); renderShop(); updateHud();
+        });
+        body.appendChild(list);
+      } else {
+        const grid = document.createElement('div'); grid.className = 'sticker-grid';
+        for (const s of STICKERS) {
+          const ok = save.stickers.includes(s.id);
+          const d = document.createElement('div');
+          d.className = `sticker ${ok ? 'unlocked' : ''}`;
+          d.innerHTML = `<b>${ok ? '✅' : '🔒'} ${s.name}</b><div style="color:var(--muted);font-size:11px;margin-top:3px;">Stack ${s.need} items</div>`;
+          grid.appendChild(d);
+        }
+        body.appendChild(grid);
+      }
+    }
+
+    function openShop() {
+      if (phase === 'play') pauseGame(false);
+      renderShop();
+      document.getElementById('shopModal').classList.remove('hidden');
+    }
+    document.querySelectorAll('.tab').forEach(t => {
+      t.onclick = () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active'); activeTab = t.dataset.tab; renderShop();
+      };
+    });
+    document.getElementById('shopBtn').onclick = openShop;
+    document.getElementById('titleShopBtn').onclick = openShop;
+    document.getElementById('pauseShopBtn').onclick = openShop;
+    document.getElementById('closeShop').onclick = () => {
+      document.getElementById('shopModal').classList.add('hidden');
+      if (phase === 'title') syncTitleMeta();
+    };
+    document.getElementById('rewardBtn').onclick = () => { save.coins += 5; persist(); renderShop(); updateHud(); toast('+5 coins!'); };
+    document.getElementById('soundBtn').onclick = (e) => {
+      if (phase === 'play') pauseGame();
+      save.muted = !save.muted; persist(); e.target.textContent = save.muted ? '🔇' : '🔊';
+    };
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      if (phase === 'play') {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnItem();
+          spawnTimer = Math.max(0.85, 2.2 - stack.length * 0.09);
+        }
+
+        const weightFactor = 1 + stack.length * 0.08;
+        const gyroPower = 1.65 + (save.gyroLv - 1) * 0.28;
+        const gravityTorque = Math.sin(angle) * 2.6 * weightFactor;
+        const noise = (Math.random() - 0.5) * 0.25 * weightFactor;
+        angVel += (gravityTorque + tiltInput * -gyroPower + noise) * dt;
+        angVel *= Math.pow(0.28, dt);
+        angle += angVel * dt;
+
+        if (Math.abs(angle) > 0.62) collapse();
+      }
+
+      if (phase !== 'paused') {
+        updateCamera(dt);
+        for (const it of stack) it.scale += (1 - it.scale) * Math.min(1, dt * 10);
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const r = rings[i]; r.r += 110 * dt; r.life -= dt;
+          if (r.life <= 0) rings.splice(i, 1);
+        }
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i]; s.wx += s.vx * dt; s.wy += s.vy * dt; s.vy += 260 * dt; s.life -= dt;
+          if (s.life <= 0) sparks.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i]; p.wy -= 42 * dt; p.life -= dt;
+          if (p.life <= 0) popups.splice(i, 1);
+        }
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function render() {
+      const skin = SKINS[save.skin] || SKINS.cyan;
+      const { baseX, baseY } = getBaseCoords();
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      const maxMark = Math.max(LINE_STEP, (Math.floor(stack.length / LINE_STEP) + 1) * LINE_STEP);
+      for (let m = LINE_STEP; m <= maxMark; m += LINE_STEP) {
+        const markY = baseY - m * 34;
+        if (markY < camY - 90 || markY > camY + H + 90) continue;
+
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+        ctx.setLineDash([7, 6]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(12, markY);
+        ctx.lineTo(W - 12, markY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const label = `${m} ITEMS`;
+        ctx.font = '900 10px system-ui, sans-serif';
+        const tw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = 'rgba(8, 13, 26, 0.92)';
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(16, markY - 22, tw, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd166';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, 23, markY - 9.5);
+      }
+
+      ctx.save();
+      ctx.translate(baseX, baseY);
+      ctx.rotate(angle);
+
+      ctx.strokeStyle = skin.color; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -Math.max(40, stack.length * 34 + 24)); ctx.stroke();
+
+      stack.forEach((it, idx) => {
+        const y = -(idx + 1) * 34;
+        const w = 136 * it.scale, h = 26 * it.scale;
+        ctx.fillStyle = it.color;
+        ctx.beginPath(); ctx.roundRect(it.offset - w * 0.5, y - h * 0.5, w, h, 8); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
+        ctx.beginPath(); ctx.roundRect(it.offset - w * 0.5 + 4, y - h * 0.5 + 2, w - 8, 6, 4); ctx.fill();
+        ctx.fillStyle = '#070b14'; ctx.font = '900 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${it.w.toFixed(1)}kg`, it.offset, y + 3.5);
+      });
+      ctx.restore();
+
+      ctx.fillStyle = '#1b2640'; ctx.strokeStyle = save.vip ? '#ffd166' : skin.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(baseX - 72, baseY - 12, 144, 26, 10); ctx.fill(); ctx.stroke();
+
+      for (const r of rings) {
+        ctx.strokeStyle = r.color; ctx.globalAlpha = Math.max(0, r.life * 2.2); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(r.wx, r.wy, r.r, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (const s of sparks) {
+        ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, s.life * 2);
+        ctx.beginPath(); ctx.arc(s.wx, s.wy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      for (const p of popups) {
+        ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.life * 1.3);
+        ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(p.txt, p.wx, p.wy);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(147,166,201,0.88)';
+      ctx.font = '800 10px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`ITEMS ${stack.length}`, 14, H - 10);
+    }
+
+    showTitle();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
